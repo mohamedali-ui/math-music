@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ريميكس من فيديوهاته</title>
+<meta name="description" content="ريميكس من ستة ملفات صوت من فيديوهاته: درام، فونك، معادلات، تمايل، قفزات، ميكس. ١٠٠ نبضة، ستين ثانية، مقصوص ومترتب.">
+<link rel="canonical" href="https://mohamedali-ui.github.io/math-music/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ريميكس من فيديوهاته">
+<meta property="og:description" content="ست ملفات من فيديوهاته، مقصوصة ومترتبة في تراك واحد.">
+<meta name="theme-color" content="#f2efe6">
+<style>
+  :root{--paper:#f2efe6;--ink:#141414;--dim:#6f6a5e;--red:#e0342a;--card:#faf8f2;--line:#d8d3c5}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink)}
+  body{font-family:"SF Arabic","Geeza Pro","Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;
+       display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+  header{padding:8px 12px 4px}
+  header h1{margin:0;font-size:15px;font-weight:700}
+  header p{margin:2px 0 0;font-size:9px;color:var(--dim);line-height:1.3}
+  #tl{width:100%;height:54px;display:block;margin:4px 12px 0;width:calc(100% - 24px)}
+  main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));
+       gap:5px;padding:6px 10px 0}
+  .src{position:relative;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:10px;
+       padding:5px 7px;display:flex;flex-direction:column;justify-content:center;gap:2px;
+       text-align:right;font-family:inherit;color:inherit;width:100%;transition:border-color .15s}
+  .src:active{transform:scale(.99)}
+  .src.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+  .src .nm{font-size:10px;font-weight:700;line-height:1.15}
+  .src .from{font-size:7.5px;color:var(--dim);line-height:1.2}
+  .src .st{position:absolute;inset-inline-end:6px;top:6px;font-size:8px;color:var(--dim)}
+  .src.on .st{color:var(--red)}
+  footer{padding:6px 10px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px}
+  .btns{display:flex;gap:7px}
+  #play{flex:1 1 auto;border:0;border-radius:12px;background:var(--ink);color:#fff;font-family:inherit;
+        font-size:15px;font-weight:700;padding:13px;display:flex;align-items:center;justify-content:center;gap:8px}
+  #play:active{background:#2b2b2b}
+  #stop{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+        font-family:inherit;font-size:11px;font-weight:700;border-radius:12px;padding:13px 12px}
+  .hint{text-align:center;font-size:8px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>ريميكس من فيديوهاته</h1>
+  <p>١٠٠ نبضة · ٢٤ بار · ٥٧.٦ ثانية · ست ملفات من فيديوهاته، مقصوصة ومترتبة · مفيش أي حاجة مولّدة</p>
+</header>
+<canvas id="tl"></canvas>
+<main id="srcs"></main>
+<footer>
+  <div class="btns">
+    <button id="play"><span class="ic">▶</span><span class="lbl">شغّل الريميكس</span></button>
+    <button id="stop">قف</button>
+  </div>
+  <div class="hint">اضغط أي ملف تسمعه لوحده · اللي تحت هو الترتيب</div>
+</footer>
+
+<script>
+"use strict";
+/* =====================================================================
+   ريميكس من ست ملفات صوت. كل ملف مقصوص بارين على ١٠٠ نبضة (٤.٨ ث).
+   الترتيب: ٢٤ بار = ١٢ سكشن، ٣ أو ٤ عناصر في السكشن.
+   ===================================================================== */
+const BPM=100, BEAT=60/BPM, BAR=BEAT*4, BARS=24, LOOP=BAR*BARS;
+const SEC_BARS=2;
+
+const SRC = [
+  { id:'phonk',  name:'الفونك',            from:'فيديو الكيك والتكّة والستاتر', file:'phonk.mp3'  },
+  { id:'rawr',   name:'الدرام لوب',        from:'فيديو الدرام لوب',            file:'rawr.mp3'   },
+  { id:'math8',  name:'تمانية معادلات',    from:'فيديو المعادلات التمانية',    file:'math8.mp3'  },
+  { id:'wobble', name:'التمايل',           from:'فيديو التمايل',               file:'wobble.mp3' },
+  { id:'synex',  name:'قفزات أربع نغمات',  from:'فيديو القفزات',               file:'synex.mp3'  },
+  { id:'shonci', name:'ميكس المعادلات',    from:'فيديو الميكس',                file:'shonci.mp3' }
+];
+
+/* كل سكشن بارين: العناصر اللي بتعزف فيه */
+const SECTIONS = [
+  { bars:[0,2],  on:['phonk'] },
+  { bars:[2,4],  on:['phonk','rawr'] },
+  { bars:[4,6],  on:['phonk','rawr','math8'] },
+  { bars:[6,8],  on:['rawr'], gap:true },                    // فراغ حقيقي: بار واحد وبعده سكوت
+  { bars:[8,10], on:['phonk','synex','wobble'] },
+  { bars:[10,12],on:['phonk','wobble','math8'] },
+  { bars:[12,14],on:['rawr','math8','shonci'] },
+  { bars:[14,16],on:['phonk','shonci','synex'] },
+  { bars:[16,18],on:['math8'], gap:true },                  // فراغ تاني
+  { bars:[18,20],on:['phonk','rawr','shonci'] },
+  { bars:[20,22],on:['phonk','synex'] },
+  { bars:[22,24],on:['phonk','wobble'] }
+];
+
+let ctx=null, master=null, buffers={}, playing=false, solo=null, timer=null, t0=0, nextSec=0, active={};
+
+function ensure(){
+  if(ctx) return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  ctx=new AC({latencyHint:'interactive'});
+  const comp=ctx.createDynamicsCompressor();
+  comp.threshold.value=-14; comp.knee.value=8; comp.ratio.value=3;
+  comp.attack.value=0.004; comp.release.value=0.18;
+  master=ctx.createGain(); master.gain.value=0.68;
+  const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=30;
+  master.connect(hp).connect(comp).connect(ctx.destination);
+}
+async function loadAll(){
+  ensure();
+  const need = SRC.filter(s=>!buffers[s.id]);
+  await Promise.all(need.map(async s=>{
+    const r=await fetch(s.file); const ab=await r.arrayBuffer();
+    buffers[s.id]=await ctx.decodeAudioData(ab);
+  }));
+  document.querySelector('.hint').textContent='المصادر اتحمّلت · اضغط أي ملف تسمعه لوحده';
+}
+function playChop(id, when, dur){
+  const b=buffers[id]; if(!b) return null;
+  const s=ctx.createBufferSource(); s.buffer=b;
+  const g=ctx.createGain();
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.linearRampToValueAtTime(1, when+0.012);
+  g.gain.setValueAtTime(1, when+Math.max(0.02,dur-0.02));
+  g.gain.linearRampToValueAtTime(0.0001, when+dur);
+  s.connect(g).connect(master);
+  s.start(when, 0, Math.min(b.duration, dur));
+  return {s,g};
+}
+function stopActive(){
+  for(const id in active){
+    try{ active[id].g.gain.cancelScheduledValues(ctx.currentTime);
+      active[id].g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.01);
+      active[id].s.stop(ctx.currentTime+0.06); }catch(e){}
+  }
+  active={};
+}
+function schedule(){
+  if(!playing) return;
+  const ahead = ctx.currentTime + 0.30;
+  while(t0 + nextSec*SEC_BARS*BAR < ahead){
+    const secT = t0 + nextSec*SEC_BARS*BAR;
+    const idx = nextSec % SECTIONS.length;
+    const S = SECTIONS[idx];
+    if(secT > ctx.currentTime - 0.05){
+      stopActive();
+      for(const id of S.on){
+        if(solo && id!==solo) continue;
+        const len = S.gap ? BAR : SEC_BARS*BAR;
+        const h = playChop(id, secT, len);
+        if(h) active[id]=h;
+      }
+      document.querySelector('#sect') && (document.querySelector('#sect').textContent=S.on.join(' + '));
+    }
+    nextSec++;
+  }
+}
+async function playMix(){
+  await loadAll();
+  if(ctx.state==='suspended') ctx.resume();
+  playing=true; nextSec=0; t0=ctx.currentTime+0.10;
+  clearInterval(timer); timer=setInterval(schedule,40); schedule();
+  document.querySelector('.lbl').textContent='إيقاف';
+  document.querySelector('.ic').textContent='❚❚';
+}
+function stopAll(){
+  playing=false; clearInterval(timer); timer=null;
+  if(ctx){ stopActive(); ctx.suspend(); }
+  solo=null;
+  document.querySelectorAll('.src').forEach(e=>e.classList.remove('on'));
+  document.querySelector('.lbl').textContent='شغّل الريميكس';
+  document.querySelector('.ic').textContent='▶';
+  drawTL(0,false);
+}
+
+/* ---------- كروت المصادر ---------- */
+const cards=[];
+function build(){
+  const box=document.querySelector('#srcs');
+  SRC.forEach(s=>{
+    const el=document.createElement('button');
+    el.className='src';
+    el.innerHTML='<span class="st">▶</span><span class="nm">'+s.name+'</span><span class="from">'+s.from+'</span>';
+    box.appendChild(el);
+    cards.push({s, el});
+    el.addEventListener('click',async ()=>{
+      if(solo===s.id && playing){ stopAll(); return; }
+      await loadAll();
+      if(ctx.state==='suspended') ctx.resume();
+      stopActive(); playing=true; solo=s.id;
+      cards.forEach(c=>c.el.classList.toggle('on', c.s.id===s.id));
+      nextSec=0; t0=ctx.currentTime+0.08;
+      clearInterval(timer); timer=setInterval(schedule,40); schedule();
+      document.querySelector('.lbl').textContent='إيقاف';
+    });
+  });
+}
+
+/* ---------- خط الزمن ---------- */
+const tl=document.querySelector('#tl'), g2=tl.getContext('2d');
+function drawTL(ph, live){
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  const r=tl.getBoundingClientRect();
+  const W=Math.max(10,Math.round(r.width)), H=Math.max(10,Math.round(r.height));
+  if(tl.width!==Math.round(W*dpr)){ tl.width=Math.round(W*dpr); tl.height=Math.round(H*dpr); }
+  g2.setTransform(dpr,0,0,dpr,0,0); g2.clearRect(0,0,W,H);
+  const rowH=(H-4)/SRC.length;
+  SECTIONS.forEach((S,i)=>{
+    if(i%2===0){ g2.fillStyle='rgba(0,0,0,0.035)';
+      g2.fillRect((S.bars[0]/BARS)*W,0,((S.bars[1]-S.bars[0])/BARS)*W,H); }
+  });
+  SRC.forEach((s,i)=>{
+    const y=i*rowH+rowH/2+2;
+    SECTIONS.forEach(S=>{
+      if(S.on.indexOf(s.id)>=0){
+        g2.fillStyle = (solo===s.id)?'#e0342a':'#141414';
+        g2.fillRect((S.bars[0]/BARS)*W, y-1.5, ((S.bars[1]-S.bars[0])/BARS)*W-1, 3);
+      }
+    });
+  });
+  if(live){ g2.strokeStyle='#e0342a'; g2.lineWidth=1.2; g2.globalAlpha=.85;
+    const x=ph*W; g2.beginPath(); g2.moveTo(x,0); g2.lineTo(x,H); g2.stroke(); g2.globalAlpha=1; }
+}
+const posNow=()=> (playing&&ctx)? (((ctx.currentTime-t0)/LOOP)%1+1)%1 : 0;
+function loop(){ drawTL(posNow(), playing); requestAnimationFrame(loop); }
+
+build();
+document.querySelector('#play').addEventListener('click',()=>{ playing?stopAll():playMix(); });
+document.querySelector('#stop').addEventListener('click',stopAll);
+window.addEventListener('resize',()=>drawTL(posNow(),playing));
+drawTL(0,false); requestAnimationFrame(loop);
+
+/* ---------- فحص ---------- */
+window.__sections = () => SECTIONS.map(S=>({bars:S.bars.join('-'), on:S.on, n:S.on.length}));
+window.__coverage = () => { const u=new Set(); SECTIONS.forEach(S=>S.on.forEach(i=>u.add(i)));
+  return {total:SRC.length, used:u.size, missing:SRC.filter(s=>!u.has(s.id)).map(s=>s.id)}; };
+window.__render = async () => {
+  await loadAll();
+  const off=new OfflineAudioContext(2, Math.ceil(44100*LOOP), 44100);
+  const sc=ctx, sm=master; ctx=off;
+  const comp=off.createDynamicsCompressor();
+  comp.threshold.value=-14; comp.knee.value=8; comp.ratio.value=3;
+  master=off.createGain(); master.gain.value=0.68;
+  const hp=off.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=30;
+  master.connect(hp).connect(comp).connect(off.destination);
+  const bufCache={};
+  for(const s of SRC){
+    const b=off.createBuffer(buffers[s.id].numberOfChannels, buffers[s.id].length, buffers[s.id].sampleRate);
+    for(let c=0;c<buffers[s.id].numberOfChannels;c++) b.copyToChannel(buffers[s.id].getChannelData(c), c);
+    bufCache[s.id]=b;
+  }
+  for(let i=0;i<SECTIONS.length;i++){
+    const t=i*SEC_BARS*BAR, S=SECTIONS[i];
+    for(const id of S.on){
+      const b=bufCache[id];
+      const s=off.createBufferSource(); s.buffer=b;
+      const g=off.createGain(); const dur=S.gap?BAR:SEC_BARS*BAR;
+      g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(1,t+0.012);
+      g.gain.setValueAtTime(1,t+Math.max(0.02,dur-0.02)); g.gain.linearRampToValueAtTime(0.0001,t+dur);
+      s.connect(g).connect(master); s.start(t,0,Math.min(b.duration,dur));
+    }
+  }
+  const out=await off.startRendering();
+  ctx=sc; master=sm;
+  const L=out.getChannelData(0);
+  const perSec=[];
+  for(let s=0;s<Math.floor(LOOP);s++){
+    const i0=Math.floor(s*44100), i1=Math.min(L.length,Math.floor((s+1)*44100));
+    let sum=0,pk=0;
+    for(let i=i0;i<i1;i++){ const v=Math.abs(L[i]); if(v>pk)pk=v; sum+=v*v; }
+    perSec.push({s, rms:+Math.sqrt(sum/(i1-i0)).toFixed(3), peak:+pk.toFixed(3)});
+  }
+  let peak=0; for(let i=0;i<L.length;i++){ const v=Math.abs(L[i]); if(v>peak)peak=v; }
+  let edge=0; for(let i=1;i<200;i++) edge=Math.max(edge,Math.abs(L[i]-L[i-1]));
+  for(let i=L.length-200;i<L.length;i++) edge=Math.max(edge,Math.abs(L[i]-L[i-1]));
+  return {loop:+LOOP.toFixed(1), peak:+peak.toFixed(3), edgeStep:+edge.toFixed(4), perSec,
+          sources: SRC.map(s=>({id:s.id, dur:+buffers[s.id].duration.toFixed(2)}))};
+};
+</script>
+</body>
+</html>
