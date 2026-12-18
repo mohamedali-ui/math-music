@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ريميكس · ملفاته بتترسم</title>
+<meta name="description" content="ست ملفات صوت من فيديوهاته. كل ملف بيتسمع لوحده وبيرسم موجته الحقيقية، وزرار واحد للتراك المرتّب: درامز وتحته ملف واحد بس.">
+<link rel="canonical" href="https://mohamedali-ui.github.io/math-music/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ريميكس · ملفاته بتترسم">
+<meta property="og:description" content="درامز وتحته ملف واحد. موجة حقيقية بتتحرك مع الصوت.">
+<meta name="theme-color" content="#f2efe6">
+<style>
+  :root{--paper:#f2efe6;--ink:#141414;--dim:#6f6a5e;--red:#e0342a;--card:#faf8f2;--line:#d8d3c5}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink)}
+  body{font-family:"SF Arabic","Geeza Pro","Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;
+       display:flex;flex-direction:column;height:100dvh;padding-top:env(safe-area-inset-top)}
+  header{padding:8px 12px 3px}
+  header h1{margin:0;font-size:15px;font-weight:700}
+  header p{margin:2px 0 0;font-size:8.5px;color:var(--dim);line-height:1.3}
+  main{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,minmax(0,1fr));
+       gap:5px;padding:6px 10px 0}
+  .src{position:relative;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:10px;
+       padding:5px 7px 4px;display:flex;flex-direction:column;
+       text-align:right;font-family:inherit;color:inherit;width:100%;transition:border-color .15s}
+  .src:active{transform:scale(.99)}
+  .src.on{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+  .src.bed{border-style:dashed}
+  .src .nm{font-size:9.5px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .src .from{font-size:7px;color:var(--dim);line-height:1.15;margin-top:1px;
+             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .src canvas{display:block;width:100%;flex:1 1 auto;min-height:0;margin-top:3px}
+  .src .st{position:absolute;inset-inline-end:7px;top:5px;font-size:7.5px;color:var(--dim)}
+  .src.on .st{color:var(--red)}
+  footer{padding:6px 10px calc(6px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:3px}
+  .btns{display:flex;gap:7px}
+  #play{flex:1 1 auto;border:0;border-radius:12px;background:var(--ink);color:#fff;font-family:inherit;
+        font-size:15px;font-weight:700;padding:13px;display:flex;align-items:center;justify-content:center;gap:8px}
+  #play:active{background:#2b2b2b}
+  #stop{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+        font-family:inherit;font-size:11px;font-weight:700;border-radius:12px;padding:13px 12px}
+  .hint{text-align:center;font-size:8px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header>
+  <h1>ريميكس من فيديوهاته</h1>
+  <p>١٢٠ نبضة · ٣٠ بار · ٦٠ ثانية · درامز وتحته ملف واحد بس · الموجة دي الملف نفسه</p>
+</header>
+<main id="srcs"></main>
+<footer>
+  <div class="btns">
+    <button id="play"><span class="ic">▶</span><span class="lbl">شغّل التراك</span></button>
+    <button id="stop">قف</button>
+  </div>
+  <div class="hint" id="hint">اضغط أي ملف تسمعه لوحده وتشوف موجته بتتحرك</div>
+</footer>
+
+<script>
+"use strict";
+/* =====================================================================
+   تراك واحد: الدرام لوب هو الفرشة (شغال طول الوقت)، وفوقه ملف واحد بس.
+   السكاشن ٨ بارات، التغيير بالنقص مش بالزيادة، والفراغين محفوظين.
+   الماستر ١٢٠ = tempo الدرام لوب نفسه، فأقل شدّ ممكن للملفات.
+   ===================================================================== */
+const BPM=120, BEAT=60/BPM, BAR=BEAT*4, BARS=30, LOOP=BAR*BARS;
+const DRAW='wave';                    // 'wave' = موجة الملف · 'graph' = رسم دالة
+const BED='rawr';                     // الفرشة
+const XF=0.25;                        // تداخل على الضربة الأولى
+const FADE_IN=0.12, FADE_OUT=0.28;
+
+const SRC = [
+  { id:'phonk',  name:'الفونك',           from:'من فيديو الكيك والتكّة والستاتر', file:'phonk120.mp3'  },
+  { id:'rawr',   name:'الدرام لوب',       from:'من فيديو الدرام لوب · الفرشة',   file:'rawr120.mp3'   },
+  { id:'math8',  name:'تمانية معادلات',   from:'من فيديو المعادلات التمانية',    file:'math8120.mp3'  },
+  { id:'wobble', name:'التمايل',          from:'من فيديو التمايل',               file:'wobble120.mp3' },
+  { id:'synex',  name:'قفزات أربع نغمات', from:'من فيديو القفزات',               file:'synex120.mp3'  },
+  { id:'shonci', name:'ميكس المعادلات',   from:'من فيديو الميكس',                file:'shonci120.mp3' }
+];
+
+/* كل سكشن ٨ بارات = ١٦ ثانية، وفوق الفرشة ملف واحد */
+const SECTIONS = [
+  { from:0,  to:8,  mel:'phonk'  },
+  { from:9,  to:17, mel:'math8'  },
+  { from:18, to:26, mel:'wobble' },
+  { from:26, to:30, mel:'synex'  }
+];
+/* الفراغين: بار واحد بدون فرشة وبدون ملف */
+const GAPS = [ {from:8, to:9}, {from:17, to:18} ];
+
+let ctx=null, master=null, buffers={}, chain={}, playing=false, solo=null, loopTimer=null, t0=0, active={};
+
+function ensure(){
+  if(ctx) return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  ctx=new AC({latencyHint:'interactive'});
+  const comp=ctx.createDynamicsCompressor();
+  comp.threshold.value=-14; comp.knee.value=8; comp.ratio.value=3;
+  comp.attack.value=0.004; comp.release.value=0.18;
+  master=ctx.createGain(); master.gain.value=0.75;
+  const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=30;
+  master.connect(hp).connect(comp).connect(ctx.destination);
+  SRC.forEach(s=>{
+    const g=ctx.createGain(); g.gain.value=1;
+    const an=ctx.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=0.6;
+    g.connect(an); g.connect(master);
+    chain[s.id]={gain:g, an};
+  });
+}
+async function loadAll(){
+  ensure();
+  const need=SRC.filter(s=>!buffers[s.id]);
+  await Promise.all(need.map(async s=>{
+    const r=await fetch(s.file); const ab=await r.arrayBuffer();
+    buffers[s.id]=await ctx.decodeAudioData(ab);
+  }));
+  document.querySelector('#hint').textContent='المصادر اتحمّلت · اضغط أي ملف';
+}
+function peaks(buf,n){
+  const d=buf.getChannelData(0), step=Math.floor(d.length/n)||1, out=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    let mx=0; const s=i*step;
+    for(let j=s;j<Math.min(s+step,d.length);j+=2){ const v=Math.abs(d[j]); if(v>mx)mx=v; }
+    out[i]=mx;
+  }
+  return out;
+}
+function fadeGain(g, t, len, dir){
+  g.gain.setValueAtTime(dir>0?0.0001:1, t);
+  g.gain.linearRampToValueAtTime(dir>0?1:0.0001, t+len);
+}
+/* جدولة التراك كله من نقطة بداية */
+function scheduleMix(start){
+  const out=[];
+  // الفرشة: لوب مستمر، بيقف في الفراغين
+  const bed=ctx.createBufferSource(); bed.buffer=buffers[BED]; bed.loop=true;
+  const bg=ctx.createGain(); bg.gain.value=0.0001;
+  bed.connect(bg).connect(chain[BED].gain);
+  bg.gain.setValueAtTime(0.0001, start);
+  bg.gain.linearRampToValueAtTime(1, start+FADE_IN);
+  for(const gp of GAPS){
+    const a=start+gp.from*BAR, b=start+gp.to*BAR;
+    bg.gain.setValueAtTime(1, a-FADE_OUT); bg.gain.linearRampToValueAtTime(0.0001, a);
+    bg.gain.setValueAtTime(0.0001, b);      bg.gain.linearRampToValueAtTime(1, b+FADE_IN);
+  }
+  bed.start(start); bed.stop(start+LOOP);
+  out.push({id:BED, s:bed, g:bg, when:start, dur:LOOP, kind:'bed'});
+
+  // الملفات: واحد بس في كل سكشن، بينزل على الضربة الأولى وبيطلع بعد آخر بار بتداخل
+  for(const S of SECTIONS){
+    const a=start+S.from*BAR;
+    const dur=(S.to-S.from)*BAR + XF;
+    const src=ctx.createBufferSource(); src.buffer=buffers[S.mel]; src.loop=true;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001, a);
+    g.gain.linearRampToValueAtTime(1, a+FADE_IN);
+    g.gain.setValueAtTime(1, a+dur-FADE_OUT);
+    g.gain.linearRampToValueAtTime(0.0001, a+dur);
+    src.connect(g).connect(chain[S.mel].gain);
+    src.start(a); src.stop(a+dur+0.02);
+    out.push({id:S.mel, s:src, g, when:a, dur, kind:'mel'});
+  }
+  return out;
+}
+async function playMix(){
+  await loadAll();
+  if(ctx.state==='suspended') ctx.resume();
+  playing=true; solo=null;
+  cards.forEach(c=>{ c.el.classList.remove('on'); c.el.querySelector('.st').textContent='▶'; });
+  document.querySelector('.lbl').textContent='إيقاف';
+  document.querySelector('.ic').textContent='❚❚';
+  const run=()=>{
+    if(!playing) return;
+    t0=ctx.currentTime+0.08;
+    const nodes=scheduleMix(t0);
+    active={};
+    for(const n of nodes){
+      if(n.kind==='bed') active[n.id]={s:n.s,g:n.g,when:n.when,dur:n.dur};
+    }
+    // مؤشر السكشن الحالي للرسم
+    clearTimeout(loopTimer);
+    loopTimer=setTimeout(()=>{ if(playing) run(); }, LOOP*1000-120);
+  };
+  run();
+}
+function stopAll(){
+  playing=false; clearTimeout(loopTimer); loopTimer=null;
+  if(ctx){
+    for(const id in active){ try{ active[id].s.stop(ctx.currentTime+0.05); }catch(e){} }
+    active={}; ctx.suspend();
+  }
+  solo=null;
+  cards.forEach(c=>{ c.el.classList.remove('on'); c.el.querySelector('.st').textContent='▶'; });
+  document.querySelector('.lbl').textContent='شغّل التراك';
+  document.querySelector('.ic').textContent='▶';
+}
+
+/* ---------- الكروت ---------- */
+const cards=[];
+function build(){
+  const box=document.querySelector('#srcs');
+  SRC.forEach(s=>{
+    const el=document.createElement('button');
+    el.className='src'+(s.id===BED?' bed':'');
+    el.innerHTML='<span class="st">▶</span><span class="nm">'+s.name+'</span>'+
+                 '<span class="from">'+s.from+'</span><canvas></canvas>';
+    box.appendChild(el);
+    const cv=el.querySelector('canvas');
+    cards.push({s, el, cv, g:cv.getContext('2d'), peaks:null});
+    el.addEventListener('click', async ()=>{
+      if(solo===s.id && playing){ stopAll(); return; }
+      await loadAll();
+      if(ctx.state==='suspended') ctx.resume();
+      playing=true; solo=s.id;
+      cards.forEach(c=>{ c.el.classList.toggle('on', c.s.id===s.id);
+        c.el.querySelector('.st').textContent=(c.s.id===s.id)?'❚❚':'▶'; });
+      const run=()=>{
+        if(!playing||solo!==s.id) return;
+        t0=ctx.currentTime+0.08;
+        const src=ctx.createBufferSource(); src.buffer=buffers[s.id]; src.loop=true;
+        const g=ctx.createGain(); g.gain.value=1;
+        src.connect(g).connect(chain[s.id].gain); src.start(t0);
+        active={}; active[s.id]={s:src,g,when:t0,dur:buffers[s.id].duration};
+        clearTimeout(loopTimer);
+        loopTimer=setTimeout(()=>{ if(playing&&solo===s.id){ try{src.stop();}catch(e){} run(); } },
+                             buffers[s.id].duration*1000-60);
+      };
+      for(const id in active){ try{ active[id].s.stop(ctx.currentTime+0.05); }catch(e){} }
+      run();
+      document.querySelector('.lbl').textContent='إيقاف';
+    });
+  });
+}
+
+/* ---------- الرسم ---------- */
+const SPECTRUM=22;
+function drawCard(c, live, prog){
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  const r=c.cv.getBoundingClientRect();
+  const W=Math.max(10,Math.round(r.width)), H=Math.max(10,Math.round(r.height));
+  if(c.cv.width!==Math.round(W*dpr)){ c.cv.width=Math.round(W*dpr); c.cv.height=Math.round(H*dpr); }
+  const g=c.g; g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const specH=Math.min(9,H*0.28), waveH=H-specH-2, mid=waveH/2;
+  if(!c.peaks && buffers[c.s.id]) c.peaks=peaks(buffers[c.s.id], Math.max(40,Math.round(W)));
+  g.strokeStyle='#e6e1d2'; g.lineWidth=1;
+  g.beginPath(); g.moveTo(0,mid); g.lineTo(W,mid); g.stroke();
+  if(DRAW==='wave' && c.peaks){
+    const P=c.peaks, n=P.length, scroll=live?Math.floor(prog*n):0;
+    g.fillStyle=live?'#141414':'#6f6a5e';
+    for(let x=0;x<W;x++){
+      const idx=((Math.floor((x/W)*n)+scroll)%n+n)%n;
+      const a=P[idx]*mid*0.95;
+      g.fillRect(x, mid-a, 1, Math.max(1,a*2));
+    }
+    if(live){
+      g.strokeStyle='#e0342a'; g.lineWidth=1.2; g.globalAlpha=.9;
+      const px=W*0.35; g.beginPath(); g.moveTo(px,0); g.lineTo(px,waveH); g.stroke(); g.globalAlpha=1;
+    }
+  } else {
+    g.strokeStyle='#141414'; g.lineWidth=1;
+    for(let x=0;x<W;x++){ const y=mid+Math.sin(x/W*12)*mid*0.5;
+      g.beginPath(); g.moveTo(x,mid); g.lineTo(x,y); g.stroke(); }
+  }
+  if(live && chain[c.s.id]){
+    const an=chain[c.s.id].an, fd=new Float32Array(an.frequencyBinCount);
+    an.getFloatFrequencyData(fd);
+    const bars=SPECTRUM, bw=W/bars;
+    for(let i=0;i<bars;i++){
+      const k=Math.floor(Math.pow(i/bars,1.7)*(fd.length*0.55))+1;
+      const v=Math.max(0,Math.min(1,(fd[k]+90)/70));
+      g.fillStyle='#e0342a'; g.fillRect(i*bw+0.5, H-v*specH, Math.max(1,bw-1), v*specH);
+    }
+  }
+}
+function liveFor(c){
+  if(!playing) return null;
+  const A=active[c.s.id];
+  if(!A) return null;
+  if(solo && solo!==c.s.id) return null;
+  const p=((ctx.currentTime-A.when)/A.dur)%1;
+  return {prog:(p+1)%1};
+}
+function loop(){
+  for(const c of cards){ const L=liveFor(c); drawCard(c, !!L, L?L.prog:0); }
+  requestAnimationFrame(loop);
+}
+
+build();
+document.querySelector('#play').addEventListener('click',()=>{ playing&&!solo?stopAll():playMix(); });
+document.querySelector('#stop').addEventListener('click',stopAll);
+requestAnimationFrame(loop);
+
+/* ---------- فحص ---------- */
+window.__plan = () => ({
+  bpm:BPM, bar:+BAR.toFixed(2), bars:BARS, loop:+LOOP.toFixed(2),
+  bed:BED,
+  sections:SECTIONS.map(S=>({from:S.from,to:S.to,secs:+(((S.to-S.from)*BAR)).toFixed(1),mel:S.mel})),
+  gaps:GAPS.map(g=>({bar:g.from, at:+ (g.from*BAR).toFixed(1), len:+(g.to-g.from)*BAR})),
+  stretch:{ rawr:1.0, math8:1.0, wobble:1.10, phonk:1.20, synex:1.20, shonci:0.90 }
+});
+window.__render = async () => {
+  await loadAll();
+  const off=new OfflineAudioContext(2, Math.ceil(44100*LOOP), 44100);
+  const sc=ctx, sm=master; ctx=off;
+  const comp=off.createDynamicsCompressor();
+  comp.threshold.value=-14; comp.knee.value=8; comp.ratio.value=3;
+  master=off.createGain(); master.gain.value=0.75;
+  const hp=off.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=30;
+  master.connect(hp).connect(comp).connect(off.destination);
+  const cache={};
+  for(const s of SRC){
+    const b=off.createBuffer(buffers[s.id].numberOfChannels, buffers[s.id].length, buffers[s.id].sampleRate);
+    for(let c=0;c<buffers[s.id].numberOfChannels;c++) b.copyToChannel(buffers[s.id].getChannelData(c), c);
+    cache[s.id]=b;
+  }
+  const start=0;
+  const bed=off.createBufferSource(); bed.buffer=cache[BED]; bed.loop=true;
+  const bg=off.createGain(); bg.gain.value=0.0001;
+  bed.connect(bg).connect(master);
+  bg.gain.setValueAtTime(0.0001,start); bg.gain.linearRampToValueAtTime(1,start+FADE_IN);
+  for(const gp of GAPS){
+    const a=gp.from*BAR, b=gp.to*BAR;
+    bg.gain.setValueAtTime(1,a-FADE_OUT); bg.gain.linearRampToValueAtTime(0.0001,a);
+    bg.gain.setValueAtTime(0.0001,b); bg.gain.linearRampToValueAtTime(1,b+FADE_IN);
+  }
+  bed.start(0); bed.stop(LOOP);
+  for(const S of SECTIONS){
+    const a=S.from*BAR, dur=(S.to-S.from)*BAR+XF;
+    const src=off.createBufferSource(); src.buffer=cache[S.mel]; src.loop=true;
+    const g=off.createGain();
+    g.gain.setValueAtTime(0.0001,a); g.gain.linearRampToValueAtTime(1,a+FADE_IN);
+    g.gain.setValueAtTime(1,a+dur-FADE_OUT); g.gain.linearRampToValueAtTime(0.0001,a+dur);
+    src.connect(g).connect(master); src.start(a); src.stop(a+dur+0.02);
+  }
+  const out=await off.startRendering();
+  ctx=sc; master=sm;
+  const L=out.getChannelData(0);
+  const perBar=[];
+  for(let b=0;b<BARS;b++){
+    const i0=Math.floor(b*BAR*44100), i1=Math.min(L.length,Math.floor((b+1)*BAR*44100));
+    let sum=0,pk=0;
+    for(let i=i0;i<i1;i++){ const v=Math.abs(L[i]); if(v>pk)pk=v; sum+=v*v; }
+    perBar.push({bar:b, rms:+Math.sqrt(sum/Math.max(1,i1-i0)).toFixed(3), peak:+pk.toFixed(3)});
+  }
+  let peak=0; for(let i=0;i<L.length;i++){ const v=Math.abs(L[i]); if(v>peak)peak=v; }
+  return {loop:+LOOP.toFixed(1), peak:+peak.toFixed(3), perBar};
+};
+</script>
+</body>
+</html>
